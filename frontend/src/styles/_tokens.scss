@@ -1,0 +1,91 @@
+// Design Tokens — JobMatch
+// Uso: var(--color-surface), var(--color-text-primary), etc.
+
+:root {
+  // Paleta base
+  --color-brand-primary:    #4F46E5;
+  --color-brand-secondary:  #7C3AED;
+  --color-brand-accent:     #06B6D4;
+
+  // Superfície (Light)
+  --color-surface:          #FFFFFF;
+  --color-surface-raised:   #F9FAFB;
+  --color-surface-overlay:  #F3F4F6;
+
+  // Texto (Light)
+  --color-text-primary:     #111827;
+  --color-text-secondary:   #6B7280;
+  --color-text-disabled:    #9CA3AF;
+  --color-text-inverse:     #FFFFFF;
+
+  // Bordas (Light)
+  --color-border:           #E5E7EB;
+  --color-border-focus:     #4F46E5;
+
+  // Feedback
+  --color-success:          #10B981;
+  --color-warning:          #F59E0B;
+  --color-error:            #EF4444;
+  --color-info:             #3B82F6;
+
+  // Input (Light)
+  --color-input-bg:         #FFFFFF;
+  --color-input-border:     #D1D5DB;
+  --color-input-placeholder:#9CA3AF;
+
+  // Espaçamentos
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  // Radii
+  --radius-sm:  4px;
+  --radius-md:  8px;
+  --radius-lg:  12px;
+  --radius-xl:  16px;
+  --radius-full: 9999px;
+
+  // Tipografia
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+  --text-xs:   0.75rem;
+  --text-sm:   0.875rem;
+  --text-base: 1rem;
+  --text-lg:   1.125rem;
+  --text-xl:   1.25rem;
+  --text-2xl:  1.5rem;
+  --text-3xl:  1.875rem;
+
+  // Sombras
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+  --shadow-md: 0 4px 6px rgba(0,0,0,0.07);
+  --shadow-lg: 0 10px 15px rgba(0,0,0,0.1);
+
+  // Transições
+  --transition-fast:   150ms ease;
+  --transition-normal: 250ms ease;
+}
+
+// Dark mode — inverte luminância, mantém a semântica dos tokens
+[data-theme="dark"] {
+  --color-surface:          #111827;
+  --color-surface-raised:   #1F2937;
+  --color-surface-overlay:  #374151;
+
+  --color-text-primary:     #F9FAFB;
+  --color-text-secondary:   #9CA3AF;
+  --color-text-disabled:    #6B7280;
+  --color-text-inverse:     #111827;
+
+  --color-border:           #374151;
+  --color-border-focus:     #818CF8;
+
+  --color-input-bg:         #1F2937;
+  --color-input-border:     #4B5563;
+  --color-input-placeholder:#6B7280;
+}

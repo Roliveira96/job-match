@@ -1,0 +1,133 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: job-match-postgres
+    environment:
+      POSTGRES_USER: jobmatch
+      POSTGRES_PASSWORD: jobmatch
+      POSTGRES_DB: jobmatch
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U jobmatch"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - job-match-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: job-match-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - job-match-net
+
+  nats:
+    image: nats:2.10-alpine
+    container_name: job-match-nats
+    command: ["--jetstream", "--store_dir=/data", "--http_port=8222"]
+    ports:
+      - "4222:4222"
+      - "8222:8222"
+    volumes:
+      - nats_data:/data
+    networks:
+      - job-match-net
+
+  minio:
+    image: minio/minio:latest
+    container_name: job-match-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin123
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - job-match-net
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: job-match-keycloak
+    command: start-dev
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/jobmatch
+      KC_DB_USERNAME: jobmatch
+      KC_DB_PASSWORD: jobmatch
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: localhost
+      KC_HOSTNAME_PORT: 8080
+      KC_HOSTNAME_STRICT: false
+      KC_HTTP_ENABLED: true
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - job-match-net
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: job-match-mailpit
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+    environment:
+      MP_MAX_MESSAGES: 5000
+      MP_DATA_FILE: /data/mailpit.db
+    volumes:
+      - mailpit_data:/data
+    networks:
+      - job-match-net
+
+  flyway:
+    image: flyway/flyway:10
+    container_name: job-match-flyway
+    command: migrate
+    environment:
+      FLYWAY_URL: jdbc:postgresql://postgres:5432/jobmatch
+      FLYWAY_USER: jobmatch
+      FLYWAY_PASSWORD: jobmatch
+      FLYWAY_DEFAULT_SCHEMA: project-manager
+      FLYWAY_LOCATIONS: filesystem:/flyway/sql
+      FLYWAY_BASELINE_ON_MIGRATE: "true"
+    volumes:
+      - ./migrations:/flyway/sql
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - job-match-net
+
+volumes:
+  postgres_data:
+  redis_data:
+  nats_data:
+  minio_data:
+  mailpit_data:
+
+networks:
+  job-match-net:
+    driver: bridge
