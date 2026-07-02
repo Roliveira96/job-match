@@ -1,8 +1,25 @@
-# JobMatch
+<div align="center">
 
-Plataforma open-source de recrutamento técnico que inverte o fluxo tradicional de contratação. Candidatos centralizam seu perfil uma única vez; o sistema executa triagem automatizada e habilita uma dinâmica de match entre candidatos e empresas.
+# 💜 JobMatch
 
-> **Repositório:** https://github.com/Roliveira96/job-match
+**O "Tinder de vagas" open-source com triagem automatizada por experiência líquida**
+
+Candidatos preenchem o perfil **uma única vez**; o sistema calcula o tempo real de cada stack,
+executa a triagem em lote e habilita a dinâmica de match mútuo entre candidatos e empresas.
+
+![Go](https://img.shields.io/badge/Go-1.24-00ADD8?logo=go&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js-15-000000?logo=nextdotjs&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![NATS](https://img.shields.io/badge/NATS-JetStream-27AAE1?logo=natsdotio&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-7-DC382D?logo=redis&logoColor=white)
+![MinIO](https://img.shields.io/badge/MinIO-S3-C72E49?logo=minio&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+![License](https://img.shields.io/badge/license-MIT-green)
+
+[Sobre](#-sobre-este-projeto-portfólio) · [Telas](#-conheça-o-sistema-tela-a-tela) · [Como funciona](#-o-funil-de-match) · [Arquitetura](#-arquitetura) · [Rodando local](#-setup-local)
+
+</div>
 
 ---
 
@@ -21,7 +38,75 @@ Este projeto é um **exemplo prático que podemos utilizar no dia a dia** e nasc
 
 ---
 
-## Stack
+## 📸 Conheça o sistema tela a tela
+
+Todos os prints abaixo são do sistema real rodando localmente, com dados de demonstração.
+
+### A porta de entrada
+
+A landing apresenta a proposta: triagem por **experiência líquida** (tempo real somado por períodos fechados, sem contar hiatos) e simulador interativo de match.
+
+![Landing page](docs/screenshots/01-landing.png)
+
+O acesso usa **autenticação BFF**: o backend Go troca as credenciais com o Keycloak e devolve cookies `HttpOnly` — nenhum token fica exposto ao JavaScript.
+
+![Tela de login](docs/screenshots/02-login.png)
+
+### 👩‍💻 Jornada do candidato
+
+**1. Perfil único.** O candidato preenche o histórico profissional uma única vez, por períodos fechados, vinculando as tecnologias usadas em cada experiência. O sistema calcula o tempo líquido de cada stack automaticamente (deduplicando períodos sobrepostos):
+
+![Perfil do candidato](docs/screenshots/03-perfil-candidato.png)
+
+**2. Portal de matches.** Nada de se candidatar às cegas: aqui só aparecem vagas em que o candidato **já passou na triagem automatizada** — com o comparativo critério × experiência transparente. Um clique em "Tenho Interesse" e, se a empresa também curtiu, é match:
+
+![Feed do candidato](docs/screenshots/04-feed-candidato.png)
+
+### 🏢 Jornada da empresa
+
+**1. Criar a empresa.** Qualquer usuário pode abrir o painel da empresa e cadastrá-la:
+
+![Minha empresa](docs/screenshots/05-minha-empresa.png)
+
+**2. Publicar vagas com critérios objetivos.** Cada vaga define faixa salarial, modelo de trabalho e os critérios de triagem: tecnologia + meses líquidos mínimos. Ao publicar, a varredura em lote roda na hora:
+
+![Painel de vagas](docs/screenshots/06-painel-vagas.png)
+
+**3. TinderJob.** A empresa não recebe uma pilha de currículos — recebe uma fila de perfis **pré-aprovados pela triagem**, ordenados por compatibilidade, para avaliar em segundos com like/skip:
+
+![TinderJob](docs/screenshots/07-tinderjob.png)
+
+**4. Funil completo.** A visão kanban acompanha cada candidato pelo pipeline: triagem → interesse da empresa → match mútuo → descartados:
+
+![Funil da vaga](docs/screenshots/08-funil.png)
+
+---
+
+## 🔄 O funil de match
+
+```
+Empresa publica vaga (POST /api/v1/company/jobs/:id/publish)
+  │
+  ├─ Fase 1 — Triagem automatizada (prematch)
+  │    Varredura em lote: tempo líquido de cada candidato × critérios da vaga.
+  │    Score ≥ 50% dos critérios → entra no funil como `prematched`.
+  │
+  ├─ Fase 2 — Interesse mútuo (TinderJob)
+  │    Empresa avalia a fila de perfis (like/skip) em /app/company/jobs/[id].
+  │    Candidato avalia as vagas do feed (like/skip) em /app/jobs.
+  │
+  └─ Like dos dois lados → status `matched`
+       + evento NATS `jobmatch.match.created`
+       + candidato entra na fila ativa de recrutamento.
+```
+
+O diferencial da triagem é o **cálculo de experiência líquida**: em vez de inferir senioridade pelo ano em que o profissional começou com uma stack, o algoritmo soma apenas os períodos fechados em que ela foi realmente usada, mesclando sobreposições e ignorando hiatos de carreira.
+
+---
+
+## 🧱 Arquitetura
+
+### Stack
 
 | Camada | Tecnologia |
 |---|---|
@@ -35,9 +120,7 @@ Este projeto é um **exemplo prático que podemos utilizar no dia a dia** e nasc
 | E-mail (dev) | Mailpit |
 | Migrations | Flyway 10 |
 
----
-
-## Estrutura do Monorepo
+### Estrutura do Monorepo
 
 ```
 job-match/
@@ -52,7 +135,10 @@ job-match/
 │   │   │   ├── storage/        # MinIO
 │   │   │   └── identity/       # Keycloak Admin API
 │   │   ├── module/             # Módulos de domínio
-│   │   │   └── user/
+│   │   │   ├── user/           # Cadastro, auth BFF, perfil e experiências
+│   │   │   ├── company/        # Empresa do recrutador
+│   │   │   ├── job/            # Vagas + critérios de triagem
+│   │   │   └── match/          # Funil: prematch, TinderJob, match mútuo
 │   │   │       ├── domain/     # Entidade + regras
 │   │   │       ├── handler/    # HTTP (Gin)
 │   │   │       ├── service/    # Casos de uso
@@ -62,11 +148,13 @@ job-match/
 │       └── customerrors/       # Erros RFC 7807
 ├── frontend/                   # Next.js App Router
 │   └── src/
-│       ├── app/                # Rotas (layout, pages, providers)
+│       ├── app/                # Rotas (landing, auth, app do candidato e da empresa)
+│       ├── components/         # TinderJob, TechSelect, AppHeader...
 │       ├── styles/             # Design tokens (CSS Custom Properties)
 │       └── services/           # Funções de integração com a API
 ├── migrations/                 # Flyway SQL (convenção Vx__descricao.sql)
 ├── infra/keycloak/             # Realm export para setup inicial
+├── docs/screenshots/           # Prints do sistema usados neste README
 ├── .context/                   # Tech Specs e especificações funcionais
 ├── docker-compose.yml          # Todos os serviços de infraestrutura
 ├── go.work                     # Go workspace (monorepo)
@@ -74,9 +162,7 @@ job-match/
 └── .env.example                # Variáveis de ambiente necessárias
 ```
 
----
-
-## Arquitetura do Backend
+### Backend modular
 
 O backend segue uma **arquitetura modular por domínio**, inspirada em Clean Architecture:
 
@@ -88,9 +174,7 @@ O backend segue uma **arquitetura modular por domínio**, inspirada em Clean Arc
 
 Erros seguem o padrão **RFC 7807** (`application/problem+json`) via `pkg/customerrors`.
 
----
-
-## Fluxo de Registro (primeira feature implementada)
+### Fluxo de registro (exemplo de transação distribuída)
 
 ```
 POST /api/v1/auth/register (multipart/form-data)
@@ -100,7 +184,7 @@ POST /api/v1/auth/register (multipart/form-data)
   ├─ Service.Execute()
   │   ├─ 1. Keycloak.CreateUser() → retorna keycloakID
   │   ├─ 2. db.Transaction()
-  │   │       ├─ MinIO.UploadAvatar() → converte para AVIF (TODO: govips)
+  │   │       ├─ MinIO.UploadAvatar() → converte para AVIF
   │   │       └─ repo.Create(user com UUIDv7)
   │   └─ 3. Se tx falhar → Keycloak.DeleteUser() (rollback de compensação)
   │
@@ -109,7 +193,7 @@ POST /api/v1/auth/register (multipart/form-data)
 
 ---
 
-## Setup Local
+## 🚀 Setup Local
 
 **Pré-requisitos:** Docker, Docker Compose, Go 1.24+, Node.js 22+
 
@@ -138,9 +222,7 @@ make dev-frontend
 | Mailpit UI | http://localhost:8025 |
 | NATS Monitor | http://localhost:8222 |
 
----
-
-## Migrations
+### Migrations
 
 Convenção Flyway: `Vx__descricao_com_underscores.sql`
 
@@ -152,7 +234,7 @@ make migrate-repair # corrige checksums corrompidos
 
 ---
 
-## Convenções do Projeto
+## 📐 Convenções do Projeto
 
 - **Erros HTTP** sempre em formato RFC 7807 (`application/problem+json`)
 - **IDs** gerados como **UUIDv7** no backend (ordenáveis por tempo)
@@ -160,34 +242,25 @@ make migrate-repair # corrige checksums corrompidos
 - **Schema PostgreSQL:** `project-manager` (todos os objetos dentro deste schema)
 - **Variáveis de ambiente** carregadas via Viper (`.env` + variáveis do SO)
 - **Design tokens** SCSS em `frontend/src/styles/_tokens.scss` — nenhum valor hardcoded nos componentes
+- **Tech Specs** em `.context/` — cada feature nasce de uma spec (SDD)
 
 ---
 
-## Fluxo do Funil de Match
+## 🗺️ Módulos
 
-```
-Empresa publica vaga (POST /api/v1/company/jobs/:id/publish)
-  │
-  ├─ Fase 1 — Triagem automatizada (prematch)
-  │    Varredura em lote: tempo líquido de cada candidato × critérios da vaga.
-  │    Score ≥ 50% dos critérios → entra no funil como `prematched`.
-  │
-  ├─ Fase 2 — Interesse mútuo (TinderJob)
-  │    Empresa avalia a fila de perfis (like/skip) em /app/company/jobs/[id].
-  │    Candidato avalia as vagas do feed (like/skip) em /app/jobs.
-  │
-  └─ Like dos dois lados → status `matched`
-       + evento NATS `jobmatch.match.created`
-       + candidato entra na fila ativa de recrutamento.
-```
+| Módulo | Descrição | Status |
+|---|---|---|
+| `user` | Cadastro, autenticação BFF, perfil público e histórico por períodos | ✅ |
+| `company` | Empresa do recrutador (uma por usuário) | ✅ |
+| `job` | Vagas com critérios de triagem (tecnologia + meses líquidos mínimos) | ✅ |
+| `match` | Funil prematch + TinderJob + interesse mútuo + evento NATS | ✅ |
+| `notification` | Fila NATS para e-mails e eventos em tempo real | 🔜 |
+| `github-sync` | Sincronização de projetos via GitHub API | 🔜 |
 
 ---
 
-## Módulos
+<div align="center">
 
-- `user` — cadastro, autenticação BFF, perfil público e histórico por períodos ✅
-- `company` — empresa do recrutador (uma por usuário) ✅
-- `job` — vagas com critérios de triagem (tecnologia + meses líquidos mínimos) ✅
-- `match` — funil prematch + TinderJob + interesse mútuo ✅
-- `notification` — fila NATS para e-mails e eventos em tempo real (planejado)
-- `github-sync` — sincronização de projetos via GitHub API (planejado)
+Feito com 💜 por **[Ricardo Oliveira](https://github.com/Roliveira96)** — se este projeto te ajudou, deixe uma ⭐!
+
+</div>

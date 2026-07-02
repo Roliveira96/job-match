@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/job-match/backend/internal/module/user/domain"
 	"github.com/job-match/backend/internal/module/user/service"
 	"github.com/job-match/backend/pkg/customerrors"
 )
@@ -99,8 +100,6 @@ func (h *AuthHandler) Logout(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "logged out successfully"})
 }
 
-type userDomainInstance = interface{}
-
 func (h *AuthHandler) Me(c *gin.Context) {
 	userVal, exists := c.Get("user")
 	if !exists {
@@ -108,7 +107,20 @@ func (h *AuthHandler) Me(c *gin.Context) {
 		return
 	}
 
-	// Since we know it's a domain.User pointer from AuthMiddleware
-	c.JSON(http.StatusOK, userVal)
+	user, ok := userVal.(*domain.User)
+	if !ok {
+		customerrors.Respond(c, customerrors.ErrInternal("invalid user in context"))
+		return
+	}
+
+	// Mesmo shape do payload de sucesso do login (snake_case esperado pelo frontend)
+	c.JSON(http.StatusOK, gin.H{
+		"id":             user.ID,
+		"first_name":     user.FirstName,
+		"last_name":      user.LastName,
+		"email":          user.Email,
+		"avatar_url":     user.AvatarURL,
+		"email_verified": user.EmailVerified,
+	})
 }
 
