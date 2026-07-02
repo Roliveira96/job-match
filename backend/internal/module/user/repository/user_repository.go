@@ -11,6 +11,7 @@ type UserRepository interface {
 	Create(ctx context.Context, tx *gorm.DB, user *domain.User) error
 	FindByEmail(ctx context.Context, email string) (*domain.User, error)
 	FindByID(ctx context.Context, id string) (*domain.User, error)
+	FindByKeycloakID(ctx context.Context, keycloakID string) (*domain.User, error)
 }
 
 type userRepository struct {
@@ -46,3 +47,13 @@ func (r *userRepository) FindByID(ctx context.Context, id string) (*domain.User,
 	}
 	return &user, nil
 }
+
+func (r *userRepository) FindByKeycloakID(ctx context.Context, keycloakID string) (*domain.User, error) {
+	var user domain.User
+	err := r.db.WithContext(ctx).Where("keycloak_id = ?", keycloakID).First(&user).Error
+	if err != nil {
+		return nil, err
+	}
+	return &user, nil
+}
+

@@ -9,6 +9,15 @@ import (
 	"github.com/job-match/backend/internal/infra/identity"
 	"github.com/job-match/backend/internal/infra/messaging"
 	"github.com/job-match/backend/internal/infra/storage"
+	companyHandler "github.com/job-match/backend/internal/module/company/handler"
+	companyRepo "github.com/job-match/backend/internal/module/company/repository"
+	companyService "github.com/job-match/backend/internal/module/company/service"
+	jobHandler "github.com/job-match/backend/internal/module/job/handler"
+	jobRepo "github.com/job-match/backend/internal/module/job/repository"
+	jobService "github.com/job-match/backend/internal/module/job/service"
+	matchHandler "github.com/job-match/backend/internal/module/match/handler"
+	matchRepo "github.com/job-match/backend/internal/module/match/repository"
+	matchService "github.com/job-match/backend/internal/module/match/service"
 	userHandler "github.com/job-match/backend/internal/module/user/handler"
 	userRepo "github.com/job-match/backend/internal/module/user/repository"
 	userService "github.com/job-match/backend/internal/module/user/service"
@@ -33,6 +42,7 @@ func New(deps Deps) *gin.Engine {
 	}
 
 	r := gin.New()
+	r.Use(ZapLogger(deps.Logger))
 	r.Use(gin.Recovery())
 	r.Use(cache.CacheControl())
 
@@ -42,13 +52,67 @@ func New(deps Deps) *gin.Engine {
 
 	// Módulo: User
 	repo := userRepo.NewUserRepository(deps.DB)
-	svc := userService.NewRegisterService(deps.DB, repo, deps.Keycloak, deps.MinIO, deps.Logger)
-	h := userHandler.NewRegisterHandler(svc)
+	registerSvc := userService.NewRegisterService(deps.DB, repo, deps.Keycloak, deps.MinIO, deps.Logger)
+	registerH := userHandler.NewRegisterHandler(registerSvc)
+
+	authSvc := userService.NewAuthService(repo, deps.Keycloak, deps.Logger)
+	authH := userHandler.NewAuthHandler(authSvc, deps.Config.Server.Env)
+
+	profileRepo := userRepo.NewProfileRepository(deps.DB)
+	profileSvc := userService.NewProfileService(deps.DB, profileRepo, deps.Redis, deps.Logger)
+	profileH := userHandler.NewProfileHandler(profileSvc, profileRepo)
+
+	// Módulo: Company
+	compRepo := companyRepo.NewCompanyRepository(deps.DB)
+	compSvc := companyService.NewCompanyService(compRepo, deps.Logger)
+	compH := companyHandler.NewCompanyHandler(compSvc)
+
+	// Módulo: Job + Match (o MatchService é o screener acionado na publicação)
+	jRepo := jobRepo.NewJobRepository(deps.DB)
+	mRepo := matchRepo.NewMatchRepository(deps.DB)
+	mSvc := matchService.NewMatchService(mRepo, jRepo, compRepo, repo, profileRepo, profileSvc, deps.NATS, deps.Logger)
+	mH := matchHandler.NewMatchHandler(mSvc)
+	jSvc := jobService.NewJobService(deps.DB, jRepo, compRepo, profileRepo, mSvc, deps.Logger)
+	jH := jobHandler.NewJobHandler(jSvc)
 
 	public := r.Group("/api/v1")
 	{
 		auth := public.Group("/auth")
-		auth.POST("/register", h.Handle)
+		auth.POST("/register", registerH.Handle)
+		auth.POST("/login", authH.Login)
+		auth.POST("/logout", authH.Logout)
+	}
+
+	// Protected routes using AuthMiddleware
+	protected := r.Group("/api/v1")
+	protected.Use(AuthMiddleware(repo))
+	{
+		protected.GET("/auth/me", authH.Me)
+		protected.GET("/profile", profileH.Get)
+		protected.PUT("/profile", profileH.Update)
+
+		// Empresa do usuário autenticado
+		protected.POST("/company", compH.Create)
+		protected.GET("/company", compH.GetMine)
+		protected.PUT("/company", compH.Update)
+
+		// Vagas da empresa
+		protected.POST("/company/jobs", jH.Create)
+		protected.GET("/company/jobs", jH.List)
+		protected.GET("/company/jobs/:id", jH.Get)
+		protected.PUT("/company/jobs/:id", jH.Update)
+		protected.POST("/company/jobs/:id/publish", jH.Publish)
+		protected.POST("/company/jobs/:id/close", jH.Close)
+
+		// Funil da vaga (lado da empresa)
+		protected.GET("/company/jobs/:id/queue", mH.Queue)
+		protected.GET("/company/jobs/:id/funnel", mH.Funnel)
+		protected.POST("/company/jobs/:id/candidates/:userId/decision", mH.CompanyDecision)
+
+		// Funil do candidato
+		protected.GET("/matches/feed", mH.CandidateFeed)
+		protected.GET("/matches", mH.CandidateMatches)
+		protected.POST("/matches/:jobId/decision", mH.CandidateDecision)
 	}
 
 	return r

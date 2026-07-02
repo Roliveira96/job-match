@@ -1,7 +1,8 @@
 import axios from 'axios'
 
-const api = axios.create({
+export const api = axios.create({
   baseURL: '/api/v1',
+  withCredentials: true,
 })
 
 export interface RegisterPayload {
@@ -19,6 +20,20 @@ export interface RegisterResponse {
   avatar_url: string
 }
 
+export interface LoginPayload {
+  email: string
+  password: string
+}
+
+export interface UserProfile {
+  id: string
+  first_name: string
+  last_name: string
+  email: string
+  avatar_url: string
+  email_verified: boolean
+}
+
 export async function registerUser(payload: RegisterPayload): Promise<RegisterResponse> {
   const form = new FormData()
   form.append('first_name', payload.first_name)
@@ -32,3 +47,18 @@ export async function registerUser(payload: RegisterPayload): Promise<RegisterRe
   const { data } = await api.post<RegisterResponse>('/auth/register', form)
   return data
 }
+
+export async function loginUser(payload: LoginPayload): Promise<UserProfile> {
+  const { data } = await api.post<UserProfile>('/auth/login', payload)
+  return data
+}
+
+export async function logoutUser(): Promise<void> {
+  await api.post('/auth/logout')
+}
+
+export async function getMe(): Promise<UserProfile> {
+  const { data } = await api.get<UserProfile>('/auth/me')
+  return data
+}
+

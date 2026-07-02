@@ -6,6 +6,8 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useMutation } from '@tanstack/react-query'
 import { registerUser } from '@/services/auth'
+import { useAuth } from '@/context/AuthContext'
+import { useRouter } from 'next/navigation'
 import styles from './register.module.scss'
 
 const schema = z.object({
@@ -21,14 +23,21 @@ export default function RegisterPage() {
   const [avatar, setAvatar] = useState<File | null>(null)
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const { login } = useAuth()
+  const router = useRouter()
 
   const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
     resolver: zodResolver(schema),
   })
 
   const mutation = useMutation({
-    mutationFn: (data: FormData) =>
-      registerUser({ ...data, avatar: avatar ?? undefined }),
+    mutationFn: async (data: FormData) => {
+      await registerUser({ ...data, avatar: avatar ?? undefined })
+      await login({ email: data.email, password: data.password })
+    },
+    onSuccess: () => {
+      router.push('/app/profile/settings')
+    }
   })
 
   function handleAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -107,7 +116,7 @@ export default function RegisterPage() {
 
           {mutation.isSuccess && (
             <p className={styles.success}>
-              Conta criada! Verifique seu e-mail.
+              Conta criada! Redirecionando...
             </p>
           )}
 

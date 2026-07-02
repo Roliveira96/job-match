@@ -15,8 +15,9 @@ type Config struct {
 }
 
 type ServerConfig struct {
-	Port string
-	Env  string
+	Port     string
+	Env      string
+	LogLevel string
 }
 
 type DatabaseConfig struct {
@@ -63,8 +64,9 @@ func Load() (*Config, error) {
 
 	return &Config{
 		Server: ServerConfig{
-			Port: viper.GetString("PORT"),
-			Env:  viper.GetString("ENV"),
+			Port:     viper.GetString("PORT"),
+			Env:      viper.GetString("ENV"),
+			LogLevel: viper.GetString("LOG_LEVEL"),
 		},
 		Database: DatabaseConfig{
 			DSN: viper.GetString("DATABASE_URL"),

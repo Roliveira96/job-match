@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -31,6 +32,7 @@ type registerRequest struct {
 func (h *RegisterHandler) Handle(c *gin.Context) {
 	var req registerRequest
 	if err := c.ShouldBind(&req); err != nil {
+		_ = c.Error(err)
 		customerrors.Respond(c, customerrors.ErrBadRequest(err.Error()))
 		return
 	}
@@ -40,6 +42,7 @@ func (h *RegisterHandler) Handle(c *gin.Context) {
 	if err == nil {
 		defer file.Close()
 		if header.Size > maxAvatarBytes {
+			_ = c.Error(errors.New("avatar exceeds 5MB limit"))
 			customerrors.Respond(c, customerrors.ErrBadRequest("avatar exceeds 5MB limit"))
 			return
 		}
@@ -54,6 +57,7 @@ func (h *RegisterHandler) Handle(c *gin.Context) {
 		Avatar:    avatarReader,
 	})
 	if err != nil {
+		_ = c.Error(err)
 		// 409 para e-mail duplicado já tratado no Keycloak
 		if isDuplicateError(err) {
 			customerrors.Respond(c, customerrors.ErrConflict("email already registered"))

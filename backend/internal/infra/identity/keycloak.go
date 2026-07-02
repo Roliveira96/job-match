@@ -126,3 +126,86 @@ func (k *KeycloakClient) DeleteUser(ctx context.Context, keycloakID string) erro
 	defer resp.Body.Close()
 	return nil
 }
+
+// Login autentica o usuário no Keycloak usando o fluxo Resource Owner Password Credentials.
+func (k *KeycloakClient) Login(ctx context.Context, username, password string) (string, string, error) {
+	tokenURL := fmt.Sprintf("%s/realms/%s/protocol/openid-connect/token", k.cfg.BaseURL, k.cfg.Realm)
+
+	data := url.Values{}
+	data.Set("grant_type", "password")
+	data.Set("client_id", k.cfg.ClientID)
+	if k.cfg.ClientSecret != "" {
+		data.Set("client_secret", k.cfg.ClientSecret)
+	}
+	data.Set("username", username)
+	data.Set("password", password)
+	data.Set("scope", "openid")
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, tokenURL, strings.NewReader(data.Encode()))
+	if err != nil {
+		return "", "", err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
+	resp, err := k.httpClient.Do(req)
+	if err != nil {
+		return "", "", err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		var errResult map[string]any
+		_ = json.NewDecoder(resp.Body).Decode(&errResult)
+		detail := "invalid credentials"
+		if desc, ok := errResult["error_description"].(string); ok {
+			detail = desc
+		} else if errName, ok := errResult["error"].(string); ok {
+			detail = errName
+		}
+		return "", "", fmt.Errorf("status %d: %s", resp.StatusCode, detail)
+	}
+
+	var result map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+		return "", "", err
+	}
+
+	accessToken, ok1 := result["access_token"].(string)
+	refreshToken, ok2 := result["refresh_token"].(string)
+	if !ok1 || !ok2 {
+		return "", "", fmt.Errorf("keycloak: missing tokens in response")
+	}
+
+	return accessToken, refreshToken, nil
+}
+
+// Logout revoga a sessão no Keycloak invalidando o refresh token.
+func (k *KeycloakClient) Logout(ctx context.Context, refreshToken string) error {
+	logoutURL := fmt.Sprintf("%s/realms/%s/protocol/openid-connect/logout", k.cfg.BaseURL, k.cfg.Realm)
+
+	data := url.Values{}
+	data.Set("client_id", k.cfg.ClientID)
+	if k.cfg.ClientSecret != "" {
+		data.Set("client_secret", k.cfg.ClientSecret)
+	}
+	data.Set("refresh_token", refreshToken)
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, logoutURL, strings.NewReader(data.Encode()))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
+	resp, err := k.httpClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusNoContent && resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("keycloak logout: status %d", resp.StatusCode)
+	}
+
+	return nil
+}
+

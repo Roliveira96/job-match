@@ -40,7 +40,10 @@ Sempre leia a spec relevante antes de implementar uma feature.
 
 | Módulo | Status | Spec |
 |---|---|---|
-| `user` | Em andamento | `.context/30-06-26-spec-cadastro-publico-usuario.md` |
+| `user` | Implementado | `.context/30-06-26-spec-cadastro-publico-usuario.md` |
+| `company` | Implementado | `.context/02-07-26-spec-empresa-vagas-funil-match.md` |
+| `job` | Implementado | `.context/02-07-26-spec-empresa-vagas-funil-match.md` |
+| `match` | Implementado | `.context/02-07-26-spec-empresa-vagas-funil-match.md` |
 
 ## Comandos úteis
 

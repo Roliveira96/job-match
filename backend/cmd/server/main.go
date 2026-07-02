@@ -17,6 +17,7 @@ import (
 	"github.com/job-match/backend/internal/infra/storage"
 	"github.com/job-match/backend/internal/router"
 	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
 )
 
 func main() {
@@ -25,7 +26,24 @@ func main() {
 		log.Fatalf("config: %v", err)
 	}
 
-	logger, _ := zap.NewProduction()
+	var logger *zap.Logger
+	var level zapcore.Level
+	if err := level.UnmarshalText([]byte(cfg.Server.LogLevel)); err != nil {
+		level = zap.InfoLevel // fallback default
+		if cfg.Server.Env == "development" {
+			level = zap.DebugLevel
+		}
+	}
+
+	if cfg.Server.Env == "development" {
+		config := zap.NewDevelopmentConfig()
+		config.Level = zap.NewAtomicLevelAt(level)
+		logger, _ = config.Build()
+	} else {
+		config := zap.NewProductionConfig()
+		config.Level = zap.NewAtomicLevelAt(level)
+		logger, _ = config.Build()
+	}
 	defer logger.Sync()
 
 	db, err := database.NewPostgres(cfg.Database)

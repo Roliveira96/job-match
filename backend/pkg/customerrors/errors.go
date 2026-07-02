@@ -55,6 +55,15 @@ var (
 			Detail: detail,
 		}
 	}
+
+	ErrUnauthorized = func(detail string) *ProblemDetail {
+		return &ProblemDetail{
+			Type:   "https://job-match.dev/errors/unauthorized",
+			Title:  "Unauthorized",
+			Status: http.StatusUnauthorized,
+			Detail: detail,
+		}
+	}
 )
 
 // Respond escreve um ProblemDetail como resposta JSON.

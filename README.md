@@ -2,6 +2,23 @@
 
 Plataforma open-source de recrutamento técnico que inverte o fluxo tradicional de contratação. Candidatos centralizam seu perfil uma única vez; o sistema executa triagem automatizada e habilita uma dinâmica de match entre candidatos e empresas.
 
+> **Repositório:** https://github.com/Roliveira96/job-match
+
+---
+
+## 💼 Sobre este projeto (Portfólio)
+
+Este projeto é um **exemplo prático que podemos utilizar no dia a dia** e nasceu com o objetivo de **mostrar meu trabalho para a comunidade**. Ele funciona como um **portfólio em monorepo das minhas habilidades**, demonstrando de ponta a ponta a construção de um sistema distribuído real:
+
+- **Docker & Docker Compose** — toda a infraestrutura sobe com um único comando;
+- **NATS JetStream** — mensageria baseada em eventos (uma espécie de Kafka), usada para processamento assíncrono e notificações do funil de match;
+- **MinIO** — object storage compatível com S3 para avatares e arquivos;
+- **Redis** — cache de alta performance e índices de busca;
+- **PostgreSQL, Keycloak, Flyway, Mailpit** e várias outras peças de um ecossistema de produção;
+- **Backend em Go** (Gin + Clean Architecture modular) e **Frontend em Next.js 15** (React 19 + TypeScript).
+
+> ⚡ **Desenvolvido com auxílio de IA:** usando IA como par de programação, este projeto ficou pronto em **menos de 2 dias** — da modelagem do banco ao funil de match completo funcionando.
+
 ---
 
 ## Stack
@@ -146,10 +163,31 @@ make migrate-repair # corrige checksums corrompidos
 
 ---
 
-## Módulos Planejados
+## Fluxo do Funil de Match
 
-- `user` — cadastro, perfil público, histórico profissional por períodos
-- `job` — vagas com critérios de filtro automatizado
-- `match` — funil de triagem + dinâmica de interesse mútuo
-- `notification` — fila NATS para e-mails e eventos em tempo real
-- `github-sync` — sincronização de projetos via GitHub API
+```
+Empresa publica vaga (POST /api/v1/company/jobs/:id/publish)
+  │
+  ├─ Fase 1 — Triagem automatizada (prematch)
+  │    Varredura em lote: tempo líquido de cada candidato × critérios da vaga.
+  │    Score ≥ 50% dos critérios → entra no funil como `prematched`.
+  │
+  ├─ Fase 2 — Interesse mútuo (TinderJob)
+  │    Empresa avalia a fila de perfis (like/skip) em /app/company/jobs/[id].
+  │    Candidato avalia as vagas do feed (like/skip) em /app/jobs.
+  │
+  └─ Like dos dois lados → status `matched`
+       + evento NATS `jobmatch.match.created`
+       + candidato entra na fila ativa de recrutamento.
+```
+
+---
+
+## Módulos
+
+- `user` — cadastro, autenticação BFF, perfil público e histórico por períodos ✅
+- `company` — empresa do recrutador (uma por usuário) ✅
+- `job` — vagas com critérios de triagem (tecnologia + meses líquidos mínimos) ✅
+- `match` — funil prematch + TinderJob + interesse mútuo ✅
+- `notification` — fila NATS para e-mails e eventos em tempo real (planejado)
+- `github-sync` — sincronização de projetos via GitHub API (planejado)
