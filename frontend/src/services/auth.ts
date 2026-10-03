@@ -62,3 +62,17 @@ export async function getMe(): Promise<UserProfile> {
   return data
 }
 
+export interface MessageResponse {
+  message: string
+}
+
+export async function verifyEmail(token: string): Promise<MessageResponse> {
+  const { data } = await api.post<MessageResponse>('/auth/verify-email', { token })
+  return data
+}
+
+export async function resendVerificationEmail(email: string): Promise<MessageResponse> {
+  const { data } = await api.post<MessageResponse>('/auth/verify-email/resend', { email })
+  return data
+}
+

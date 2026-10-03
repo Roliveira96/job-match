@@ -1,6 +1,8 @@
 package config
 
 import (
+	"fmt"
+
 	"github.com/spf13/viper"
 )
 
@@ -61,6 +63,10 @@ func Load() (*Config, error) {
 	viper.SetConfigFile(".env")
 	viper.AutomaticEnv()
 	_ = viper.ReadInConfig()
+
+	if viper.GetString("DATABASE_URL") == "" {
+		return nil, fmt.Errorf("DATABASE_URL não definido: .env não encontrado no diretório atual — rode a partir de backend/ (make dev-backend) ou exporte as variáveis")
+	}
 
 	return &Config{
 		Server: ServerConfig{

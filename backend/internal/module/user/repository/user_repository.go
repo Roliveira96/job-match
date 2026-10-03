@@ -12,6 +12,7 @@ type UserRepository interface {
 	FindByEmail(ctx context.Context, email string) (*domain.User, error)
 	FindByID(ctx context.Context, id string) (*domain.User, error)
 	FindByKeycloakID(ctx context.Context, keycloakID string) (*domain.User, error)
+	SetEmailVerified(ctx context.Context, tx *gorm.DB, userID string) error
 }
 
 type userRepository struct {
@@ -46,6 +47,17 @@ func (r *userRepository) FindByID(ctx context.Context, id string) (*domain.User,
 		return nil, err
 	}
 	return &user, nil
+}
+
+func (r *userRepository) SetEmailVerified(ctx context.Context, tx *gorm.DB, userID string) error {
+	db := r.db
+	if tx != nil {
+		db = tx
+	}
+	return db.WithContext(ctx).
+		Model(&domain.User{}).
+		Where("id = ?", userID).
+		Update("email_verified", true).Error
 }
 
 func (r *userRepository) FindByKeycloakID(ctx context.Context, keycloakID string) (*domain.User, error) {

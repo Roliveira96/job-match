@@ -2,11 +2,14 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/job-match/backend/internal/infra/identity"
+	"github.com/job-match/backend/internal/infra/messaging"
 	"github.com/job-match/backend/internal/infra/storage"
 	"github.com/job-match/backend/internal/module/user/domain"
 	"github.com/job-match/backend/internal/module/user/repository"
@@ -27,22 +30,37 @@ type RegisterOutput struct {
 	User *domain.User
 }
 
+// verificationTokenTTL define a validade do token de ativação de conta.
+const verificationTokenTTL = 24 * time.Hour
+
 type RegisterService struct {
-	db       *gorm.DB
-	repo     repository.UserRepository
-	keycloak *identity.KeycloakClient
-	minio    *storage.MinIOClient
-	logger   *zap.Logger
+	db               *gorm.DB
+	repo             repository.UserRepository
+	verificationRepo repository.EmailVerificationRepository
+	keycloak         *identity.KeycloakClient
+	minio            *storage.MinIOClient
+	nats             *messaging.Client
+	logger           *zap.Logger
 }
 
 func NewRegisterService(
 	db *gorm.DB,
 	repo repository.UserRepository,
+	verificationRepo repository.EmailVerificationRepository,
 	keycloak *identity.KeycloakClient,
 	minio *storage.MinIOClient,
+	nats *messaging.Client,
 	logger *zap.Logger,
 ) *RegisterService {
-	return &RegisterService{db: db, repo: repo, keycloak: keycloak, minio: minio, logger: logger}
+	return &RegisterService{
+		db:               db,
+		repo:             repo,
+		verificationRepo: verificationRepo,
+		keycloak:         keycloak,
+		minio:            minio,
+		nats:             nats,
+		logger:           logger,
+	}
 }
 
 func (s *RegisterService) Execute(ctx context.Context, input RegisterInput) (*RegisterOutput, error) {
@@ -63,6 +81,7 @@ func (s *RegisterService) Execute(ctx context.Context, input RegisterInput) (*Re
 
 	// 2. Persiste localmente dentro de uma transação
 	var user *domain.User
+	var verificationToken *domain.EmailVerification
 	txErr := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// 2a. Processa e faz upload do avatar
 		avatarURL := ""
@@ -96,7 +115,16 @@ func (s *RegisterService) Execute(ctx context.Context, input RegisterInput) (*Re
 			AvatarURL:     avatarURL,
 			EmailVerified: false,
 		}
-		return s.repo.Create(ctx, tx, user)
+		if err := s.repo.Create(ctx, tx, user); err != nil {
+			return err
+		}
+
+		// 2c. Gera token de verificação de e-mail (uso único, 24h)
+		verificationToken, err = newEmailVerification(user.ID)
+		if err != nil {
+			return err
+		}
+		return s.verificationRepo.Create(ctx, tx, verificationToken)
 	})
 
 	// 3. Rollback de compensação: remove do Keycloak se a transação local falhou
@@ -107,5 +135,44 @@ func (s *RegisterService) Execute(ctx context.Context, input RegisterInput) (*Re
 		return nil, txErr
 	}
 
+	publishUserRegistered(s.nats, s.logger, user, verificationToken.Token)
+
 	return &RegisterOutput{User: user}, nil
+}
+
+// newEmailVerification cria um token UUIDv7 de ativação com validade de 24h.
+func newEmailVerification(userID string) (*domain.EmailVerification, error) {
+	token, err := uuid.NewV7()
+	if err != nil {
+		return nil, fmt.Errorf("generate verification token: %w", err)
+	}
+	return &domain.EmailVerification{
+		Token:     token.String(),
+		UserID:    userID,
+		ExpiresAt: time.Now().Add(verificationTokenTTL),
+	}, nil
+}
+
+// publishUserRegistered dispara o evento que aciona o e-mail de ativação
+// (usado no cadastro e no reenvio de verificação).
+func publishUserRegistered(nats *messaging.Client, logger *zap.Logger, user *domain.User, verificationToken string) {
+	if nats == nil || nats.Conn == nil {
+		return
+	}
+	logger.Info("publishing user registered event", zap.String("userID", user.ID))
+
+	payload, err := json.Marshal(map[string]string{
+		"user_id":            user.ID,
+		"first_name":         user.FirstName,
+		"email":              user.Email,
+		"verification_token": verificationToken,
+	})
+	if err != nil {
+		logger.Error("failed to marshal user registered event payload", zap.Error(err))
+		return
+	}
+
+	if err := nats.Conn.Publish("jobmatch.user.registered", payload); err != nil {
+		logger.Error("failed to publish user registered event", zap.Error(err))
+	}
 }

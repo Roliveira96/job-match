@@ -33,17 +33,18 @@ Plataforma open-source de recrutamento técnico. O candidato preenche o perfil u
 
 ## Especificações funcionais
 
-As Tech Specs estão em `.context/` com a convenção `DD-MM-YY-nome-da-feature.md`.
+As Tech Specs estão em `.context/specs/` com a convenção `DD-MM-YY-nome-da-feature.md`.
 Sempre leia a spec relevante antes de implementar uma feature.
 
 ## Módulos existentes
 
 | Módulo | Status | Spec |
 |---|---|---|
-| `user` | Implementado | `.context/30-06-26-spec-cadastro-publico-usuario.md` |
-| `company` | Implementado | `.context/02-07-26-spec-empresa-vagas-funil-match.md` |
-| `job` | Implementado | `.context/02-07-26-spec-empresa-vagas-funil-match.md` |
-| `match` | Implementado | `.context/02-07-26-spec-empresa-vagas-funil-match.md` |
+| `user` | Implementado | `.context/specs/30-06-26-spec-cadastro-publico-usuario.md` |
+| `company` | Implementado | `.context/specs/02-07-26-spec-empresa-vagas-funil-match.md` |
+| `job` | Implementado | `.context/specs/02-07-26-spec-empresa-vagas-funil-match.md` |
+| `match` | Implementado | `.context/specs/02-07-26-spec-empresa-vagas-funil-match.md` |
+| `notification` | Implementado | `.context/specs/03-07-26-spec-modulo-notificacoes-nats.md` |
 
 ## Comandos úteis
 

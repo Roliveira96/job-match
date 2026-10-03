@@ -54,6 +54,23 @@ func (Experience) TableName() string {
 	return "project-manager.experiences"
 }
 
+// EmailVerification representa um token temporário de ativação de conta (uso único, expira em 24h).
+type EmailVerification struct {
+	Token     string    `gorm:"primaryKey;type:uuid" json:"token"`
+	UserID    string    `gorm:"not null;type:uuid" json:"user_id"`
+	ExpiresAt time.Time `gorm:"not null" json:"expires_at"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+func (EmailVerification) TableName() string {
+	return "project-manager.user_email_verifications"
+}
+
+// Expired informa se o token já passou da validade no instante fornecido.
+func (v *EmailVerification) Expired(now time.Time) bool {
+	return now.After(v.ExpiresAt)
+}
+
 // Technology representa uma tecnologia ou competência do ecossistema.
 type Technology struct {
 	ID   string `gorm:"primaryKey;type:uuid" json:"id"`

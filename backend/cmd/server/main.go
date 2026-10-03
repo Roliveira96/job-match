@@ -15,6 +15,8 @@ import (
 	"github.com/job-match/backend/internal/infra/identity"
 	"github.com/job-match/backend/internal/infra/messaging"
 	"github.com/job-match/backend/internal/infra/storage"
+	notificationService "github.com/job-match/backend/internal/module/notification/service"
+	notificationWorker "github.com/job-match/backend/internal/module/notification/worker"
 	"github.com/job-match/backend/internal/router"
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
@@ -68,6 +70,12 @@ func main() {
 	}
 
 	kc := identity.NewKeycloak(cfg.Keycloak)
+
+	// Inicializa e inicia o Worker de Notificações
+	emailSvc := notificationService.NewEmailService(cfg.Mail, logger)
+	notifWorker := notificationWorker.NewNotificationWorker(db, nc, emailSvc, logger)
+	notifWorker.Start()
+	defer notifWorker.Stop()
 
 	r := router.New(router.Deps{
 		Config:   cfg,

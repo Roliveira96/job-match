@@ -52,11 +52,15 @@ func New(deps Deps) *gin.Engine {
 
 	// Módulo: User
 	repo := userRepo.NewUserRepository(deps.DB)
-	registerSvc := userService.NewRegisterService(deps.DB, repo, deps.Keycloak, deps.MinIO, deps.Logger)
+	verificationRepo := userRepo.NewEmailVerificationRepository(deps.DB)
+	registerSvc := userService.NewRegisterService(deps.DB, repo, verificationRepo, deps.Keycloak, deps.MinIO, deps.NATS, deps.Logger)
 	registerH := userHandler.NewRegisterHandler(registerSvc)
 
 	authSvc := userService.NewAuthService(repo, deps.Keycloak, deps.Logger)
 	authH := userHandler.NewAuthHandler(authSvc, deps.Config.Server.Env)
+
+	verificationSvc := userService.NewVerificationService(deps.DB, repo, verificationRepo, deps.Keycloak, deps.NATS, deps.Logger)
+	verificationH := userHandler.NewVerificationHandler(verificationSvc)
 
 	profileRepo := userRepo.NewProfileRepository(deps.DB)
 	profileSvc := userService.NewProfileService(deps.DB, profileRepo, deps.Redis, deps.Logger)
@@ -81,6 +85,8 @@ func New(deps Deps) *gin.Engine {
 		auth.POST("/register", registerH.Handle)
 		auth.POST("/login", authH.Login)
 		auth.POST("/logout", authH.Logout)
+		auth.POST("/verify-email", verificationH.Verify)
+		auth.POST("/verify-email/resend", verificationH.Resend)
 	}
 
 	// Protected routes using AuthMiddleware

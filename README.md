@@ -242,7 +242,7 @@ make migrate-repair # corrige checksums corrompidos
 - **Schema PostgreSQL:** `project-manager` (todos os objetos dentro deste schema)
 - **Variáveis de ambiente** carregadas via Viper (`.env` + variáveis do SO)
 - **Design tokens** SCSS em `frontend/src/styles/_tokens.scss` — nenhum valor hardcoded nos componentes
-- **Tech Specs** em `.context/` — cada feature nasce de uma spec (SDD)
+- **Tech Specs** em `.context/specs/` — cada feature nasce de uma spec (SDD)
 
 ---
 
@@ -254,7 +254,7 @@ make migrate-repair # corrige checksums corrompidos
 | `company` | Empresa do recrutador (uma por usuário) | ✅ |
 | `job` | Vagas com critérios de triagem (tecnologia + meses líquidos mínimos) | ✅ |
 | `match` | Funil prematch + TinderJob + interesse mútuo + evento NATS | ✅ |
-| `notification` | Fila NATS para e-mails e eventos em tempo real | 🔜 |
+| `notification` | Fila NATS para e-mails e eventos em tempo real | ✅ |
 | `github-sync` | Sincronização de projetos via GitHub API | 🔜 |
 
 ---

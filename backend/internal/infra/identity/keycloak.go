@@ -127,6 +127,35 @@ func (k *KeycloakClient) DeleteUser(ctx context.Context, keycloakID string) erro
 	return nil
 }
 
+// SetEmailVerified atualiza o atributo emailVerified do usuário via API administrativa.
+func (k *KeycloakClient) SetEmailVerified(ctx context.Context, keycloakID string, verified bool) error {
+	token, err := k.getAdminToken(ctx)
+	if err != nil {
+		return fmt.Errorf("keycloak admin token: %w", err)
+	}
+
+	userURL := fmt.Sprintf("%s/admin/realms/%s/users/%s", k.cfg.BaseURL, k.cfg.Realm, keycloakID)
+	body, _ := json.Marshal(map[string]bool{"emailVerified": verified})
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, userURL, bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+token)
+
+	resp, err := k.httpClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusNoContent {
+		return fmt.Errorf("keycloak set email verified: status %d", resp.StatusCode)
+	}
+	return nil
+}
+
 // Login autentica o usuário no Keycloak usando o fluxo Resource Owner Password Credentials.
 func (k *KeycloakClient) Login(ctx context.Context, username, password string) (string, string, error) {
 	tokenURL := fmt.Sprintf("%s/realms/%s/protocol/openid-connect/token", k.cfg.BaseURL, k.cfg.Realm)
